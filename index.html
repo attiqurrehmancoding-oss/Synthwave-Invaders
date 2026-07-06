@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Synthwave Invaders</title>
+    <style>
+        /* --- CORE RETRO GLOW DESIGN PALETTE --- */
+        :root {
+            --neon-pink: #ff007f;
+            --neon-cyan: #00f0ff;
+            --neon-green: #39ff14;
+            --neon-yellow: #ffff00;
+            --theme-color: #ff007f;
+            --glow-heavy: 0 0 15px var(--theme-color);
+            --glow-cyan: 0 0 15px var(--neon-cyan);
+        }
+
+        body {
+            margin: 0; padding: 0; background-color: #000000; overflow: hidden;
+            font-family: 'Courier New', Courier, monospace; display: flex;
+            justify-content: center; align-items: center; height: 100vh; 
+            width: 100vw; user-select: none;
+        }
+
+        /* --- PERFECT DISPLAY CABINET (ABS-BLACK BACKGROUND) --- */
+        .game-container {
+            position: relative; 
+            width: 960px; 
+            height: 600px;
+            background: #000000; /* Strict Pure Black Layout */
+            border: 3px solid var(--theme-color);
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(255, 0, 127, 0.3), inset 0 0 20px rgba(255, 0, 127, 0.15);
+            overflow: hidden; 
+            cursor: none; 
+            box-sizing: border-box;
+            transition: border-color 0.3s;
+        }
+
+        /* UI Custom Target Cursor */
+        .custom-cursor {
+            width: 16px; height: 16px; background: transparent; border: 2px solid var(--theme-color);
+            border-radius: 50%; position: absolute; pointer-events: none; z-index: 9999;
+            box-shadow: var(--glow-heavy);
+            transform: translate(-50%, -50%); display: block;
+        }
+
+        /* --- STAGE 1: INTRO ANIMATED LOADING SCREEN --- */
+        .loading-screen {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: #000000; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 500;
+        }
+        .loading-title {
+            color: var(--neon-cyan); font-size: 24px; font-weight: bold;
+            text-shadow: var(--glow-cyan); margin-bottom: 40px; letter-spacing: 6px;
+        }
+        .loading-bar-container {
+            width: 320px; height: 6px; border: 2px solid var(--neon-pink);
+            box-shadow: 0 0 10px var(--neon-pink); background: transparent; border-radius: 4px; overflow: hidden;
+        }
+        .loading-bar-fill {
+            width: 0%; height: 100%; background: var(--neon-pink);
+            box-shadow: 0 0 12px var(--neon-pink); animation: fillProgress 3s linear forwards;
+        }
+        .intro-ship {
+            width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent;
+            border-bottom: 26px solid var(--neon-cyan); filter: drop-shadow(var(--glow-cyan));
+            margin-top: 40px; animation: shipFlyAway 3s cubic-bezier(0.6, -0.28, 0.735, 0.045) forwards;
+        }
+        .intro-laser {
+            width: 4px; height: 20px; background: var(--neon-yellow); box-shadow: 0 0 10px var(--neon-yellow);
+            position: absolute; animation: introLaserFire 0.5s linear infinite;
+        }
+
+        @keyframes fillProgress { to { width: 100%; } }
+        @keyframes shipFlyAway {
+            0% { transform: translateY(70px) scale(1); }
+            40% { transform: translateY(10px) scale(1.1); }
+            85% { transform: translateY(0px) scale(1.15); }
+            100% { transform: translateY(-600px) scale(0); opacity: 0; }
+        }
+        @keyframes introLaserFire {
+            0% { top: 55%; opacity: 1; }
+            100% { top: 15%; opacity: 0; }
+        }
+
+        /* --- STAGE 2: MAIN MENU INTERFACE --- */
+        .main-menu-overlay {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: rgba(0, 0, 0, 0.98); display: none;
+            flex-direction: column; justify-content: center; align-items: center; z-index: 400;
+        }
+        .menu-header-title {
+            color: var(--neon-pink); font-size: 42px; font-weight: bold; text-align: center;
+            text-shadow: var(--glow-heavy); margin-bottom: 40px; letter-spacing: 8px;
+        }
+        .primary-menu-box {
+            display: flex; flex-direction: column; gap: 20px; width: 380px;
+        }
+        
+        /* Premium Arcade Buttons with neat scaling and glowing animations */
+        .arcade-btn {
+            background: transparent; color: #ffffff; border: 2px solid var(--neon-cyan);
+            padding: 15px 25px; font-size: 16px; font-family: inherit; font-weight: bold;
+            text-align: center; letter-spacing: 2px; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 6px rgba(0, 240, 255, 0.1);
+        }
+        .arcade-btn:hover {
+            background: var(--neon-cyan); color: #000000; box-shadow: var(--glow-cyan);
+            transform: translateY(-2px) scale(1.02);
+        }
+        .arcade-btn.btn-play {
+            border-color: var(--neon-green); box-shadow: 0 0 6px rgba(57, 255, 20, 0.1);
+        }
+        .arcade-btn.btn-play:hover {
+            background: var(--neon-green); box-shadow: 0 0 20px var(--neon-green);
+        }
+
+        /* --- SUB-INTERFACES WINDOWS --- */
+        .sub-interface-panel {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: rgba(0, 0, 0, 0.99); display: none;
+            flex-direction: column; justify-content: center; align-items: center; z-index: 450;
+        }
+        .panel-title {
+            color: var(--neon-cyan); font-size: 24px; font-weight: bold;
+            text-shadow: var(--glow-cyan); margin-bottom: 25px; letter-spacing: 4px;
+        }
+        .panel-content-box {
+            display: flex; flex-direction: column; gap: 12px; width: 440px;
+            max-height: 400px; overflow-y: auto; padding: 10px; box-sizing: border-box;
+        }
+        .panel-content-box::-webkit-scrollbar { width: 4px; }
+        .panel-content-box::-webkit-scrollbar-thumb { background: var(--neon-pink); }
+
+        .menu-btn {
+            background: transparent; color: #ffffff; border: 1px solid rgba(255,255,255,0.15);
+            padding: 12px; font-size: 13px; font-family: inherit; font-weight: bold; transition: all 0.2s; text-align: center;
+        }
+        .menu-btn:hover, .menu-btn.active {
+            background: var(--neon-pink); color: #000000; border-color: var(--neon-pink); box-shadow: var(--glow-heavy);
+        }
+        .btn-back {
+            margin-top: 30px; border-color: #ffffff; color: #ffffff; width: 140px; padding: 10px;
+        }
+        .btn-back:hover {
+            background: #ffffff; color: #000000; box-shadow: 0 0 20px #ffffff;
+        }
+
+        /* --- RUNTIME IN-GAME HUD LAYERS --- */
+        .score-board {
+            position: absolute; top: 20px; left: 25px; color: var(--neon-cyan);
+            font-size: 22px; font-weight: bold; text-shadow: var(--glow-cyan); z-index: 30;
+        }
+
+        /* --- STAGE 4: EXCLUSIVE IN-GAME ESC MENU OVERLAY --- */
+        .ingame-menu-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.94); z-index: 200; display: none;
+            flex-direction: column; justify-content: center; align-items: center;
+        }
+        .ingame-menu-overlay .menu-btn { width: 280px; margin-bottom: 12px; font-size: 14px;}
+
+        /* Variable Themes Handling */
+        .game-container.cyber-blue { --theme-color: #00f0ff; }
+        .game-container.acid-green { --theme-color: #39ff14; }
+
+        .game-screen { position: absolute; width: 100%; height: 100%; top: 0; left: 0; z-index: 10; }
+
+        /* --- SHAPES GLOW DESIGN CORE --- */
+        .player-ship { position: absolute; pointer-events: none; display: none; z-index: 25;}
+        .player-ship.shape-triangle {
+            width: 0; height: 0; border-left: 16px solid transparent; border-right: 16px solid transparent;
+            border-bottom: 34px solid var(--neon-cyan); filter: drop-shadow(var(--glow-cyan));
+        }
+        .player-ship.shape-diamond {
+            width: 26px; height: 26px; border: 3px solid var(--neon-cyan); transform: rotate(45deg);
+            box-shadow: var(--glow-cyan), inset 0 0 6px var(--neon-cyan);
+        }
+        .player-ship.shape-falcon {
+            width: 40px; height: 18px; background: var(--neon-cyan); border-radius: 30% 30% 0 0;
+            box-shadow: var(--glow-cyan); border-bottom: 3px solid #fff;
+        }
+
+        .enemy-ship { position: absolute; background: transparent; z-index: 20; }
+        .enemy-ship.e-diamond { width: 24px; height: 24px; border: 3px solid var(--e-color); transform: rotate(45deg); box-shadow: 0 0 12px var(--e-color); }
+        .enemy-ship.e-square { width: 24px; height: 24px; border: 3px solid var(--e-color); box-shadow: 0 0 12px var(--e-color); }
+        .enemy-ship.e-circle { width: 26px; height: 26px; border: 3px solid var(--e-color); border-radius: 50%; box-shadow: 0 0 12px var(--e-color); }
+
+        .laser { position: absolute; z-index: 15; }
+        .laser.b-pulse { width: 4px; height: 16px; background-color: var(--neon-yellow); box-shadow: 0 0 12px var(--neon-yellow); }
+        .laser.b-plasma { width: 8px; height: 8px; background-color: var(--neon-green); border-radius: 50%; box-shadow: 0 0 12px var(--neon-green); }
+        .laser.b-beam { width: 3px; height: 22px; background-color: #ff00f0; box-shadow: 0 0 15px #ff00f0; }
+
+        .particle { position: absolute; width: 4px; height: 4px; background-color: var(--p-color); box-shadow: 0 0 10px var(--p-color); border-radius: 50%; pointer-events: none; z-index: 22; }
+    </style>
+</head>
+<body>
+
+    <div class="game-container" id="gameContainer">
+        <div class="custom-cursor" id="customCursor"></div>
+
+        <div class="loading-screen" id="loadingScreen">
+            <div class="loading-title">Synthwave Invaders RETRO DRIVE</div>
+            <div class="loading-bar-container">
+                <div class="loading-bar-fill"></div>
+            </div>
+            <div class="intro-laser" style="left:50%; top:55%;"></div>
+            <div class="intro-ship"></div>
+        </div>
+
+        <div class="main-menu-overlay" id="menuOverlay">
+            <div class="menu-header-title">Synthwave Invaders RETRO DRIVE</div>
+            <div class="primary-menu-box">
+                <button class="arcade-btn btn-play" onclick="launchGame()">1. PLAY GAME</button>
+                <button class="arcade-btn" onclick="openPanel('settingsPanel')">2. SETTINGS</button>
+                <button class="arcade-btn" onclick="openPanel('difficultyPanel')">3. DIFFICULTY</button>
+                <button class="arcade-btn" onclick="openPanel('customizePanel')">4. CUSTOMIZE GAME</button>
+            </div>
+        </div>
+
+        <div class="sub-interface-panel" id="settingsPanel">
+            <div class="panel-title">SYSTEM CONFIG</div>
+            <div class="panel-content-box">
+                <button class="menu-btn active" id="btn-vibrate" onclick="toggleVibrateSetting('main')">📳 VIBRATE ENGINE: ON</button>
+            </div>
+            <button class="menu-btn btn-back" onclick="closePanel('settingsPanel')">⏎ BACK</button>
+        </div>
+
+        <div class="sub-interface-panel" id="difficultyPanel">
+            <div class="panel-title">SELECT THREAT LEVEL</div>
+            <div class="panel-content-box">
+                <button class="menu-btn" id="diff-easy" onclick="setDifficulty('easy')">🟢 EASY</button>
+                <button class="menu-btn active" id="diff-medium" onclick="setDifficulty('medium')">🟡 MEDIUM</button>
+                <button class="menu-btn" id="diff-hard" onclick="setDifficulty('hard')">🔴 HARD</button>
+                <button class="menu-btn" id="diff-pro" onclick="setDifficulty('pro')">💀 PRO</button>
+            </div>
+            <button class="menu-btn btn-back" onclick="closePanel('difficultyPanel')">⏎ BACK</button>
+        </div>
+
+        <div class="sub-interface-panel" id="customizePanel">
+            <div class="panel-title">CUSTOMIZE MATRIX</div>
+            <div class="panel-content-box">
+                <div style="color:var(--neon-cyan); font-weight:bold; font-size:11px; margin-top:5px; letter-spacing:1px;">SPACESHIP SHAPE</div>
+                <button class="menu-btn active" id="ship-triangle" onclick="customizeShip('shape-triangle')">🔺 TRIANGLE VECTOR</button>
+                <button class="menu-btn" id="ship-diamond" onclick="customizeShip('shape-diamond')">🔷 HYPER DIAMOND</button>
+                <button class="menu-btn" id="ship-falcon" onclick="customizeShip('shape-falcon')">🛸 CYBER FALCON</button>
+
+                <div style="color:var(--neon-cyan); font-weight:bold; font-size:11px; margin-top:8px; letter-spacing:1px;">BULLET ENERGY</div>
+                <button class="menu-btn active" id="bullet-pulse" onclick="customizeBullet('b-pulse')">⚡ NEON PULSE (YELLOW)</button>
+                <button class="menu-btn" id="bullet-plasma" onclick="customizeBullet('b-plasma')">🟢 PLASMA ORB (GREEN)</button>
+                <button class="menu-btn" id="bullet-beam" onclick="customizeBullet('b-beam')">🌸 ION BEAM (PINK)</button>
+
+                <div style="color:var(--neon-cyan); font-weight:bold; font-size:11px; margin-top:8px; letter-spacing:1px;">FRAME MATRIX THEME</div>
+                <button class="menu-btn active" id="bg-classic" onclick="customizeBG('classic')">🧬 RETRO MAGENTA</button>
+                <button class="menu-btn" id="bg-blue" onclick="customizeBG('cyber-blue')">🌌 GLITCH BLUE</button>
+                <button class="menu-btn" id="bg-green" onclick="customizeBG('acid-green')">☣️ MATRIX GREEN</button>
+
+                <div style="color:var(--neon-cyan); font-weight:bold; font-size:11px; margin-top:8px; letter-spacing:1px;">ENEMY ARCHITECTURE</div>
+                <button class="menu-btn active" id="enemy-diamond" onclick="customizeEnemy('e-diamond', '#ff007f')">👾 PINK DIAMOND</button>
+                <button class="menu-btn" id="enemy-square" onclick="customizeEnemy('e-square', '#00f0ff')">🤖 CYAN SQUARE</button>
+                <button class="menu-btn" id="enemy-circle" onclick="customizeEnemy('e-circle', '#39ff14')">🔴 GREEN CIRCLE</button>
+            </div>
+            <button class="menu-btn btn-back" onclick="closePanel('customizePanel')">⏎ BACK</button>
+        </div>
+
+        <div class="ingame-menu-overlay" id="escMenuOverlay">
+            <div class="panel-title" style="color:var(--neon-pink); text-shadow:var(--glow-heavy); margin-bottom:20px;">GAME PAUSED</div>
+            <button class="menu-btn active" id="hud-vibrate" onclick="toggleVibrateSetting('hud')">📳 VIBRATE: ON</button>
+            <button class="menu-btn" style="border-color:var(--neon-cyan); color:#fff;" onclick="togglePauseState()">▶️ RESUME GAME</button>
+            <button class="menu-btn" style="border-color:red; color:#fff;" onclick="returnToHome()">🏠 QUIT TO HOME</button>
+        </div>
+
+        <div class="score-board">SCORE: <span id="score">0</span></div>
+
+        <div class="game-screen" id="gameScreen">
+            <div class="player-ship shape-triangle" id="player" style="left: 464px; top: 500px;"></div>
+        </div>
+    </div>
+
+    <script>
+        const gameContainer = document.getElementById('gameContainer');
+        const gameScreen = document.getElementById('gameScreen');
+        const player = document.getElementById('player');
+        const scoreDisplay = document.getElementById('score');
+        const menuOverlay = document.getElementById('menuOverlay');
+        const customCursor = document.getElementById('customCursor');
+        const escMenuOverlay = document.getElementById('escMenuOverlay');
+        const loadingScreen = document.getElementById('loadingScreen');
+
+        let playerX = 464, playerY = 500;
+        let score = 0;
+        let gameActive = false, isPaused = false;
+        let lasers = [], enemies = [], enemySpawnInterval;
+
+        let cfgShip = 'shape-triangle';
+        let cfgBullet = 'b-pulse';
+        let cfgEnemyShape = 'e-diamond';
+        let cfgEnemyColor = '#ff007f';
+        let cfgDifficulty = 'medium';
+
+        let audioSettings = { vibrate: true };
+
+        const difficultyMatrix = {
+            easy:   { spawnRate: 1400, enemySpeed: 2.2 },
+            medium: { spawnRate: 900,  enemySpeed: 3.6 },
+            hard:   { spawnRate: 500,  enemySpeed: 5.4 },
+            pro:    { spawnRate: 250,  enemySpeed: 7.2 }
+        };
+
+        // STAGE 1 TIMEOUT
+        setTimeout(() => {
+            loadingScreen.style.display = 'none';
+            menuOverlay.style.display = 'flex';
+        }, 3000);
+
+        function openPanel(panelId) {
+            menuOverlay.style.display = 'none';
+            document.getElementById(panelId).style.display = 'flex';
+            executeHapticFeedback();
+        }
+
+        function closePanel(panelId) {
+            document.getElementById(panelId).style.display = 'none';
+            menuOverlay.style.display = 'flex';
+            executeHapticFeedback();
+        }
+
+        function toggleVibrateSetting(source) {
+            audioSettings.vibrate = !audioSettings.vibrate;
+            executeHapticFeedback();
+            
+            let status = audioSettings.vibrate ? 'ON' : 'OFF';
+            const mainBtn = document.getElementById('btn-vibrate');
+            const hudBtn = document.getElementById('hud-vibrate');
+
+            if(mainBtn) mainBtn.innerText = `📳 VIBRATE ENGINE: ${status}`;
+            if(hudBtn) hudBtn.innerText = `📳 VIBRATE: ${status}`;
+
+            if(mainBtn) mainBtn.classList.toggle('active', audioSettings.vibrate);
+            if(hudBtn) hudBtn.classList.toggle('active', audioSettings.vibrate);
+        }
+
+        function setDifficulty(level) {
+            ['easy','medium','hard','pro'].forEach(l => document.getElementById(`diff-${l}`).classList.remove('active'));
+            document.getElementById(`diff-${level}`).classList.add('active');
+            cfgDifficulty = level;
+            executeHapticFeedback();
+        }
+
+        function customizeShip(className) {
+            ['shape-triangle','shape-diamond','shape-falcon'].forEach(s => document.getElementById(`ship-${s.split('-')[1]}`).classList.remove('active'));
+            document.getElementById(`ship-${className.split('-')[1]}`).classList.add('active');
+            player.className = `player-ship ${className}`;
+            cfgShip = className;
+            executeHapticFeedback();
+        }
+
+        function customizeBullet(className) {
+            ['b-pulse','b-plasma','b-beam'].forEach(b => document.getElementById(`bullet-${b.split('-')[1]}`).classList.remove('active'));
+            document.getElementById(`bullet-${className.split('-')[1]}`).classList.add('active');
+            cfgBullet = className;
+            executeHapticFeedback();
+        }
+
+        function customizeBG(theme) {
+            ['classic','blue','green'].forEach(g => document.getElementById(`bg-${g}`).classList.remove('active'));
+            document.getElementById(`bg-${theme.split('-')[1] || 'classic'}`).classList.add('active');
+            
+            gameContainer.className = 'game-container';
+            if (theme === 'cyber-blue') { gameContainer.classList.add('cyber-blue'); }
+            else if (theme === 'acid-green') { gameContainer.classList.add('acid-green'); }
+            executeHapticFeedback();
+        }
+
+        function customizeEnemy(shape, color) {
+            ['e-diamond','e-square','e-circle'].forEach(e => document.getElementById(`enemy-${e.split('-')[1]}`).classList.remove('active'));
+            document.getElementById(`enemy-${shape.split('-')[1]}`).classList.add('active');
+            cfgEnemyShape = shape;
+            cfgEnemyColor = color;
+            executeHapticFeedback();
+        }
+
+        function executeHapticFeedback() {
+            if (audioSettings.vibrate && navigator.vibrate) {
+                navigator.vibrate(12);
+            }
+        }
+
+        // --- STAGE 3: RUNTIME SYSTEMS INITIATIONS ---
+        function launchGame() {
+            menuOverlay.style.display = 'none';
+            customCursor.style.display = 'none'; 
+            player.style.display = 'block';
+            gameActive = true;
+
+            enemySpawnInterval = setInterval(spawnEnemy, difficultyMatrix[cfgDifficulty].spawnRate);
+            gameLoop();
+        }
+
+        // --- EXCLUSIVE KEYBOARD ESC PAUSE OVERLAY MATRIX ---
+        function togglePauseState() {
+            if (!gameActive) return;
+            isPaused = !isPaused;
+
+            if (isPaused) {
+                escMenuOverlay.style.display = 'flex';
+                customCursor.style.display = 'block'; 
+                clearInterval(enemySpawnInterval);
+            } else {
+                escMenuOverlay.style.display = 'none';
+                customCursor.style.display = 'none'; 
+                enemySpawnInterval = setInterval(spawnEnemy, difficultyMatrix[cfgDifficulty].spawnRate);
+                gameLoop();
+            }
+            executeHapticFeedback();
+        }
+
+        function returnToHome() {
+            location.reload(); 
+        }
+
+        // Keyboard Escape Action Listener
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                togglePauseState();
+            }
+        });
+
+        // Dynamic coordinate cursor mapping
+        gameContainer.addEventListener('mousemove', (e) => {
+            const rect = gameContainer.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            if (!gameActive || isPaused) {
+                customCursor.style.left = mouseX + 'px';
+                customCursor.style.top = mouseY + 'px';
+                return;
+            }
+
+            playerX = mouseX - 14;
+            playerY = mouseY - 14;
+
+            if (playerX < 5) playerX = 5;
+            if (playerX > 925) playerX = 925;
+            if (playerY < 5) playerY = 5;
+            if (playerY > 560) playerY = 560;
+
+            player.style.left = playerX + 'px';
+            player.style.top = playerY + 'px';
+        });
+
+        gameContainer.addEventListener('click', () => {
+            if (isPaused || !gameActive) return;
+            fireLaser();
+        });
+
+        function fireLaser() {
+            const laser = document.createElement('div');
+            laser.classList.add('laser', cfgBullet);
+            laser.style.left = (playerX + 11) + 'px';
+            laser.style.top = (playerY - 10) + 'px';
+            gameScreen.appendChild(laser);
+            lasers.push(laser);
+            executeHapticFeedback();
+        }
+
+        function spawnEnemy() {
+            if (isPaused) return;
+            const enemy = document.createElement('div');
+            enemy.classList.add('enemy-ship', cfgEnemyShape);
+            enemy.style.setProperty('--e-color', cfgEnemyColor);
+            
+            const randomX = Math.floor(Math.random() * 900) + 10;
+            enemy.style.left = randomX + 'px';
+            enemy.style.top = '-40px'; 
+            gameScreen.appendChild(enemy);
+            enemies.push(enemy);
+        }
+
+        function createExplosion(x, y, color) {
+            if (audioSettings.vibrate && navigator.vibrate) navigator.vibrate(35);
+            for (let i = 0; i < 15; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                particle.style.setProperty('--p-color', color);
+                particle.style.left = x + 'px';
+                particle.style.top = y + 'px';
+                gameScreen.appendChild(particle);
+
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = Math.random() * 4 + 2;
+                const velocityX = Math.cos(angle) * velocity;
+                const velocityY = Math.sin(angle) * velocity;
+
+                let opacity = 1, pX = x, pY = y;
+
+                function animateParticle() {
+                    pX += velocityX; pY += velocityY; opacity -= 0.03;
+                    particle.style.left = pX + 'px'; particle.style.top = pY + 'px'; particle.style.opacity = opacity;
+                    if (opacity > 0) requestAnimationFrame(animateParticle); else particle.remove();
+                }
+                animateParticle();
+            }
+        }
+
+        function gameLoop() {
+            if (!gameActive || isPaused) return;
+
+            for (let i = lasers.length - 1; i >= 0; i--) {
+                let laser = lasers[i];
+                let currentTop = parseInt(laser.style.top);
+                laser.style.top = (currentTop - 13) + 'px';
+                if (currentTop < -20) { laser.remove(); lasers.splice(i, 1); }
+            }
+
+            let speed = difficultyMatrix[cfgDifficulty].enemySpeed;
+            for (let j = enemies.length - 1; j >= 0; j--) {
+                let enemy = enemies[j];
+                let currentTop = parseInt(enemy.style.top);
+                enemy.style.top = (currentTop + speed) + 'px';
+
+                if (currentTop > 600) { gameOver(); return; }
+
+                let enemyRect = enemy.getBoundingClientRect();
+                let playerRect = player.getBoundingClientRect();
+
+                if (playerRect.left < enemyRect.right && playerRect.right > enemyRect.left && playerRect.top < enemyRect.bottom && playerRect.bottom > enemyRect.top) {
+                    createExplosion(playerRect.left + 15, playerRect.top + 15, '#00f0ff');
+                    gameOver();
+                    return;
+                }
+
+                for (let i = lasers.length - 1; i >= 0; i--) {
+                    let laser = lasers[i];
+                    let laserRect = laser.getBoundingClientRect();
+
+                    if (laserRect.left < enemyRect.right && laserRect.right > enemyRect.left && laserRect.top < enemyRect.bottom && laserRect.bottom > enemyRect.top) {
+                        createExplosion(enemyRect.left + 12, enemyRect.top + 12, cfgEnemyColor);
+                        enemy.remove(); enemies.splice(j, 1);
+                        laser.remove(); lasers.splice(i, 1);
+                        score += 10; scoreDisplay.innerText = score;
+                        break;
+                    }
+                }
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            gameActive = false;
+            clearInterval(enemySpawnInterval);
+            alert("🕹️ GAME OVER! FINAL SCORE: " + score);
+            location.reload();
+        }
+    </script>
+</body>
+</html>
